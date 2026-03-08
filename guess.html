@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guess the Delay</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a2e;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #e0e0e0;
+    gap: 40px;
+    user-select: none;
+  }
+
+  .circle {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: #2a2a3e;
+    border: 3px solid #3a3a5e;
+    cursor: pointer;
+  }
+
+  .circle.lit {
+    background: #f5c542;
+    border-color: #f5c542;
+    box-shadow: 0 0 60px rgba(245, 197, 66, 0.5);
+  }
+
+  .controls {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  button {
+    padding: 14px 36px;
+    font-size: 16px;
+    background: #3a3a5e;
+    color: #e0e0e0;
+    border: 2px solid #5a5a8e;
+    border-radius: 8px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  button:hover { background: #4a4a6e; }
+  button:active { background: #5a5a8e; }
+
+  .guess-area {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  input[type="number"] {
+    width: 80px;
+    padding: 10px 12px;
+    font-size: 16px;
+    background: #2a2a3e;
+    color: #e0e0e0;
+    border: 2px solid #5a5a8e;
+    border-radius: 8px;
+    outline: none;
+    text-align: center;
+  }
+
+  input[type="number"]:focus { border-color: #7a7abe; }
+
+  .result {
+    font-size: 20px;
+    min-height: 28px;
+    text-align: center;
+  }
+
+  .result .actual { color: #f5c542; font-weight: bold; }
+  .result .off { color: #888; }
+</style>
+</head>
+<body>
+  <div class="circle" id="circle"></div>
+  <div class="guess-area">
+    <input type="number" id="guessInput" min="0" max="200" placeholder="ms">
+    <button id="guessBtn">Guess</button>
+  </div>
+  <div class="result" id="result"></div>
+  <button id="nextBtn" style="display:none">Next round</button>
+
+<script>
+  const circle = document.getElementById('circle');
+  const guessInput = document.getElementById('guessInput');
+  const guessBtn = document.getElementById('guessBtn');
+  const result = document.getElementById('result');
+  const nextBtn = document.getElementById('nextBtn');
+
+  const FLASH_DURATION = 80;
+
+  let delay = 0;
+  let lightTimeout = null;
+  let offTimeout = null;
+  let revealed = false;
+
+  function newRound() {
+    delay = Math.floor(Math.random() * 201);
+    revealed = false;
+    result.innerHTML = '';
+    guessInput.value = '';
+    guessInput.disabled = false;
+    guessBtn.disabled = false;
+    nextBtn.style.display = 'none';
+  }
+
+  function flash() {
+    if (revealed) return;
+    clearTimeout(lightTimeout);
+    clearTimeout(offTimeout);
+    circle.classList.remove('lit');
+
+    lightTimeout = setTimeout(() => {
+      circle.classList.add('lit');
+      offTimeout = setTimeout(() => {
+        circle.classList.remove('lit');
+      }, FLASH_DURATION);
+    }, delay);
+  }
+
+  function submitGuess() {
+    const guess = parseInt(guessInput.value, 10);
+    if (isNaN(guess)) return;
+
+    revealed = true;
+    guessInput.disabled = true;
+    guessBtn.disabled = true;
+
+    const diff = Math.abs(guess - delay);
+    result.innerHTML = `Actual: <span class="actual">${delay}ms</span> &mdash; you were <span class="off">${diff}ms off</span>`;
+    nextBtn.style.display = '';
+  }
+
+  circle.addEventListener('mousedown', flash);
+  circle.addEventListener('touchstart', (e) => { e.preventDefault(); flash(); });
+  guessBtn.addEventListener('click', submitGuess);
+  nextBtn.addEventListener('click', newRound);
+
+  guessInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitGuess();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && document.activeElement !== guessInput && !e.repeat) {
+      e.preventDefault();
+      flash();
+    }
+  });
+
+  newRound();
+</script>
+</body>
+</html>

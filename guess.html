@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Guess the Delay</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -16,44 +16,56 @@
     background: #1a1a2e;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: #e0e0e0;
-    gap: 40px;
     user-select: none;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #log {
+    position: fixed;
+    top: 8px;
+    right: 8px;
+    font-size: 12px;
+    color: #555;
+    text-align: right;
+    max-height: 40dvh;
+    overflow-y: auto;
+    line-height: 1.5;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #log .good { color: #6a6; }
+  #log .ok { color: #aa6; }
+  #log .bad { color: #a66; }
+
+  #play-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    width: 100%;
+    min-height: 100dvh;
+    padding: 16px;
   }
 
   .circle {
-    width: 200px;
-    height: 200px;
+    width: min(70vw, 50vh);
+    height: min(70vw, 50vh);
     border-radius: 50%;
     background: #2a2a3e;
     border: 3px solid #3a3a5e;
     cursor: pointer;
+    flex-shrink: 0;
+    touch-action: manipulation;
   }
 
   .circle.lit {
     background: #f5c542;
     border-color: #f5c542;
-    box-shadow: 0 0 60px rgba(245, 197, 66, 0.5);
+    box-shadow: 0 0 80px rgba(245, 197, 66, 0.5);
   }
-
-  .controls {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-  }
-
-  button {
-    padding: 14px 36px;
-    font-size: 16px;
-    background: #3a3a5e;
-    color: #e0e0e0;
-    border: 2px solid #5a5a8e;
-    border-radius: 8px;
-    cursor: pointer;
-    outline: none;
-  }
-
-  button:hover { background: #4a4a6e; }
-  button:active { background: #5a5a8e; }
 
   .guess-area {
     display: flex;
@@ -61,61 +73,135 @@
     align-items: center;
   }
 
+  button {
+    padding: 12px 28px;
+    font-size: 16px;
+    background: #3a3a5e;
+    color: #e0e0e0;
+    border: 2px solid #5a5a8e;
+    border-radius: 8px;
+    cursor: pointer;
+    outline: none;
+    touch-action: manipulation;
+  }
+
+  button:active { background: #5a5a8e; }
+
   input[type="number"] {
     width: 80px;
     padding: 10px 12px;
-    font-size: 16px;
+    font-size: 18px;
     background: #2a2a3e;
     color: #e0e0e0;
     border: 2px solid #5a5a8e;
     border-radius: 8px;
     outline: none;
     text-align: center;
+    touch-action: manipulation;
   }
 
   input[type="number"]:focus { border-color: #7a7abe; }
 
-  .result {
-    font-size: 20px;
-    min-height: 28px;
-    text-align: center;
+  #result-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    min-height: 100dvh;
+    width: 100%;
+    cursor: pointer;
+    padding: 20px;
+    touch-action: manipulation;
   }
 
-  .result .actual { color: #f5c542; font-weight: bold; }
-  .result .off { color: #888; }
+  .prize { font-size: min(30vw, 150px); }
+
+  .result-text {
+    font-size: 20px;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  .result-text .actual { color: #f5c542; font-weight: bold; }
+  .result-text .error { font-size: 32px; font-weight: bold; }
+
+  .result-label {
+    font-size: 18px;
+    color: #888;
+  }
+
+  .tap-hint {
+    font-size: 14px;
+    color: #555;
+    margin-top: 16px;
+  }
 </style>
 </head>
 <body>
-  <div class="circle" id="circle"></div>
-  <div class="guess-area">
-    <input type="number" id="guessInput" min="0" max="200" placeholder="ms">
-    <button id="guessBtn">Guess</button>
+  <div id="log"></div>
+
+  <div id="play-screen">
+    <div class="circle" id="circle"></div>
+    <div class="guess-area">
+      <input type="number" id="guessInput" min="0" max="200" placeholder="ms" inputmode="numeric">
+      <button id="guessBtn">Guess</button>
+    </div>
   </div>
-  <div class="result" id="result"></div>
-  <button id="nextBtn" style="display:none">Next round</button>
+
+  <div id="result-screen">
+    <div class="prize" id="prize"></div>
+    <div class="result-text" id="resultText"></div>
+    <div class="result-label" id="resultLabel"></div>
+    <div class="tap-hint">tap anywhere to continue</div>
+  </div>
 
 <script>
   const circle = document.getElementById('circle');
   const guessInput = document.getElementById('guessInput');
   const guessBtn = document.getElementById('guessBtn');
-  const result = document.getElementById('result');
-  const nextBtn = document.getElementById('nextBtn');
+  const playScreen = document.getElementById('play-screen');
+  const resultScreen = document.getElementById('result-screen');
+  const prize = document.getElementById('prize');
+  const resultText = document.getElementById('resultText');
+  const resultLabel = document.getElementById('resultLabel');
+  const log = document.getElementById('log');
 
   const FLASH_DURATION = 80;
+  const MAX_DELAY = 200;
 
   let delay = 0;
   let lightTimeout = null;
   let offTimeout = null;
   let revealed = false;
+  const history = [];
+
+  function getPrize(errorPct) {
+    if (errorPct <= 1)  return { emoji: '🎯', label: 'Bullseye!' };
+    if (errorPct <= 5)  return { emoji: '🏆', label: 'Incredible!' };
+    if (errorPct <= 10) return { emoji: '🥇', label: 'Amazing!' };
+    if (errorPct <= 20) return { emoji: '🥈', label: 'Great!' };
+    if (errorPct <= 35) return { emoji: '🥉', label: 'Not bad!' };
+    if (errorPct <= 50) return { emoji: '🤏', label: 'Close-ish...' };
+    return { emoji: '💩', label: 'Oof...' };
+  }
+
+  function renderLog() {
+    log.innerHTML = history.map((h, i) => {
+      const cls = h.errorPct <= 10 ? 'good' : h.errorPct <= 35 ? 'ok' : 'bad';
+      return `<div class="${cls}">#${i + 1} ${h.errorPct}% off (${h.guess}→${h.actual})</div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+  }
 
   function newRound() {
-    delay = Math.floor(Math.random() * 201);
+    delay = Math.floor(Math.random() * (MAX_DELAY + 1));
     revealed = false;
-    result.innerHTML = '';
     guessInput.value = '';
     guessInput.disabled = false;
     guessBtn.disabled = false;
-    nextBtn.style.display = 'none';
+    playScreen.style.display = 'flex';
+    resultScreen.style.display = 'none';
   }
 
   function flash() {
@@ -141,20 +227,36 @@
     guessBtn.disabled = true;
 
     const diff = Math.abs(guess - delay);
-    result.innerHTML = `Actual: <span class="actual">${delay}ms</span> &mdash; you were <span class="off">${diff}ms off</span>`;
-    nextBtn.style.display = '';
+    const errorPct = Math.round((diff / MAX_DELAY) * 100);
+    const p = getPrize(errorPct);
+
+    history.push({ guess, actual: delay, errorPct });
+    renderLog();
+
+    prize.textContent = p.emoji;
+    resultText.innerHTML = `<div class="error">${errorPct}% off</div>Actual: <span class="actual">${delay}ms</span>, your guess: ${guess}ms`;
+    resultLabel.textContent = p.label;
+
+    playScreen.style.display = 'none';
+    resultScreen.style.display = 'flex';
   }
 
   circle.addEventListener('mousedown', flash);
   circle.addEventListener('touchstart', (e) => { e.preventDefault(); flash(); });
   guessBtn.addEventListener('click', submitGuess);
-  nextBtn.addEventListener('click', newRound);
+
+  resultScreen.addEventListener('click', newRound);
+  resultScreen.addEventListener('touchstart', (e) => { e.preventDefault(); newRound(); });
 
   guessInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') submitGuess();
   });
 
   document.addEventListener('keydown', (e) => {
+    if (revealed) {
+      newRound();
+      return;
+    }
     if (e.code === 'Space' && document.activeElement !== guessInput && !e.repeat) {
       e.preventDefault();
       flash();
